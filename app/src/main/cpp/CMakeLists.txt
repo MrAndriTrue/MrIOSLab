@@ -1,7 +1,9 @@
 cmake_minimum_required(VERSION 3.22.1)
-project(ioslab_bridge)
+project("mrioslab")
 
-add_library(ioslab_bridge SHARED native_bridge.cpp)
+add_library(mrioslab SHARED
+    native_bridge.cpp
+)
 
 find_library(log-lib log)
-target_link_libraries(ioslab_bridge ${log-lib})
+target_link_libraries(mrioslab ${log-lib})
