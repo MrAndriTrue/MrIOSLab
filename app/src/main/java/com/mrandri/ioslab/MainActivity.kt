@@ -1,60 +1,60 @@
 package com.mrandri.ioslab
 
-import android.content.pm.ActivityInfo
-import android.graphics.Color
-import android.graphics.Typeface
+import android.content.Intent
 import android.os.Bundle
-import android.widget.ScrollView
-import android.widget.TextView
+import android.util.Log
 import androidx.appcompat.app.AppCompatActivity
 import java.io.File
 
 class MainActivity : AppCompatActivity() {
-    private lateinit var logView: TextView
-    private lateinit var scrollView: ScrollView
+
+    private external fun inspectImage(path: String): String
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        handleIntent(intent)
+    }
 
-        scrollView = ScrollView(this).apply {
-            setBackgroundColor(Color.parseColor("#090B0E"))
-            isFillViewport = true
-        }
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIntent(intent)
+    }
 
-        logView = TextView(this).apply {
-            setTextColor(Color.parseColor("#DCE7FF"))
-            typeface = Typeface.MONOSPACE
-            textSize = 13f
-            setLineSpacing(6f, 1.0f)
-            setPadding(24, 48, 24, 48)
-        }
+    private fun handleIntent(intent: Intent?) {
+        val kit = intent?.getStringExtra("kit") ?: "default"
+        val kitDirPath = intent?.getStringExtra("kit_dir") ?: "/data/local/tmp/mrioslab"
+        val kitDir = File(kitDirPath)
 
-        scrollView.addView(logView)
-        setContentView(scrollView)
+        Log.i(TAG, "KIT_REQ: kit=$kit dir=$kitDirPath exists=${kitDir.exists()} isDir=${kitDir.isDirectory}")
 
-        logLine("[00:00] MrIOSLab skeleton boot")
-        logLine("[00:01] target: joyeuse / android 16 / kernel 4.14.356")
-
-        val img = File("/data/local/tmp/mrioslab/ios_test.bin")
-        if (img.exists()) {
-            val status = NativeBridge.inspectImage(img.absolutePath)
-            logLine("[00:02] $status")
+        val target = if (kitDir.isDirectory) {
+            kitDir.listFiles()
+                ?.filter { it.isFile && it.length() > 0 }
+                ?.maxByOrNull { it.length() }
         } else {
-            logLine("[00:02] no image at /data/local/tmp/mrioslab/ios_test.bin")
-            logLine("[00:03] ready for adb push")
+            null
+        }
+
+        if (target == null) {
+            val fallback = File("/data/local/tmp/mrioslab/ios_test.bin")
+            Log.w(TAG, "KIT_EMPTY: no files in $kitDirPath, fallback=${fallback.absolutePath}")
+            if (fallback.exists()) {
+                val res = inspectImage(fallback.absolutePath)
+                Log.i(TAG, "FALLBACK: $res")
+            }
+            return
+        }
+
+        Log.i(TAG, "KIT_TARGET: file=${target.name} size=${target.length()}")
+        val res = inspectImage(target.absolutePath)
+        Log.i(TAG, "KIT_RESULT: $res")
+    }
+
+    companion object {
+        private const val TAG = "MrIOSLab"
+        init {
+            System.loadLibrary("mrioslab")
         }
     }
-
-    private fun logLine(line: String) {
-        logView.append("$line\n")
-        scrollView.post { scrollView.fullScroll(ScrollView.FOCUS_DOWN) }
-    }
-}
-
-object NativeBridge {
-    init {
-        System.loadLibrary("ioslab_bridge")
-    }
-    external fun inspectImage(path: String): String
 }
